@@ -27,6 +27,9 @@ import (
 	serviceCategoryRoutes "github.com/Wenell09/lavendera-api/internal/service_category/routes"
 	"github.com/Wenell09/lavendera-api/internal/shared/config"
 	"github.com/Wenell09/lavendera-api/internal/shared/middleware"
+	subscriptionController "github.com/Wenell09/lavendera-api/internal/subscription/controller"
+	subscriptionRoutes "github.com/Wenell09/lavendera-api/internal/subscription/routes"
+	subscriptionService "github.com/Wenell09/lavendera-api/internal/subscription/service"
 	tenantController "github.com/Wenell09/lavendera-api/internal/tenant/controller"
 	tenantRoutes "github.com/Wenell09/lavendera-api/internal/tenant/routes"
 	userController "github.com/Wenell09/lavendera-api/internal/user/controller"
@@ -49,6 +52,8 @@ func NewRouter(
 	orderController orderController.OrderController,
 	reportController reportController.ReportController,
 	profileController profileController.ProfileController,
+	subscriptionController subscriptionController.SubscriptionController,
+	subscriptionService subscriptionService.SubscriptionService,
 	jwtConfig config.JWTConfig,
 	logger *logrus.Logger,
 ) *gin.Engine {
@@ -78,14 +83,15 @@ func NewRouter(
 	OutletRoutes.RegisterRoutes(adminGroup, outletController)
 	serviceCategoryRoutes.RegisterRoutes(adminGroup, staffGroup, serviceCategoryController)
 	serviceRoutes.RegisterRoutes(adminGroup, staffGroup, serviceController)
-	discountRoutes.RegisterRoutes(adminGroup, staffGroup, discountController)
+	discountRoutes.RegisterRoutes(adminGroup, staffGroup, discountController, subscriptionService)
 	customerRoutes.RegisterRoutes(staffGroup, customerController)
 	userRoutes.RegisterRoutes(adminGroup, userController)
 	outletUserRoutes.RegisterRoutes(adminGroup, staffGroup, outletUserController)
-	outletPaymentMethodRoutes.RegisterRoutes(adminGroup, staffGroup, outletPaymentMethodController)
+	outletPaymentMethodRoutes.RegisterRoutes(adminGroup, staffGroup, outletPaymentMethodController, subscriptionService)
 	tenantRoutes.RegisterRoutes(adminGroup, tenantController)
 	orderRoutes.RegisterRoutes(publicGroup, staffGroup, orderController)
-	reportRoutes.RegisterRoutes(staffGroup, reportController)
+	reportRoutes.RegisterRoutes(staffGroup, reportController, subscriptionService)
 	profileRoutes.RegisterRoutes(staffGroup, profileController)
+	subscriptionRoutes.RegisterRoutes(publicGroup, adminGroup, staffGroup, subscriptionController)
 	return r
 }

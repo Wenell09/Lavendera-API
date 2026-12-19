@@ -25,6 +25,7 @@
 15. [Order Module](#12-order-module)
 16. [Report Module](#13-report-module)
 17. [Profile Module](#14-profile-module)
+18. [Subscription & Plan Module](#15-subscription--plan-module)
 
 ---
 
@@ -160,7 +161,13 @@ Token diperoleh dari endpoint login dan bersifat **HS256 JWT**. Token menyimpan:
 | 53 | `GET` | `/api/v1/public/orders/track/:token` | Public | — | Lacak Order dengan Token |
 | 54 | `GET` | `/api/v1/profile` | Bearer | `ADMIN, STAFF` | Lihat Data Profile |
 | 55 | `GET` | `/api/v1/dashboard` | Bearer | `ADMIN, STAFF` | Ringkasan Statistik Dashboard |
-| 56 | `GET` | `/api/v1/reports/financial` | Bearer | `ADMIN, STAFF` | Laporan Keuangan dan Riwayat Transaksi |
+| 56 | `GET` | `/api/v1/reports/financial` | Bearer | `ADMIN, STAFF` | Laporan Keuangan dan Riwayat Transaksi *(PRO+)* |
+| 57 | `GET` | `/api/v1/plans` | Public | — | Daftar Paket Langganan Aktif |
+| 58 | `GET` | `/api/v1/subscription` | Bearer | `ADMIN, STAFF` | Status Paket Aktif & Pemakaian Kuota Tenant |
+| 59 | `POST` | `/api/v1/subscription/upgrade` | Bearer | `ADMIN` | Buat Invoice Upgrade Paket (Midtrans Snap) |
+| 60 | `GET` | `/api/v1/subscription/invoices` | Bearer | `ADMIN` | Riwayat Invoice Subscription (Paginated) |
+| 61 | `POST` | `/api/v1/subscription/cancel` | Bearer | `ADMIN` | Batalkan Perpanjangan Langganan |
+| 62 | `POST` | `/api/v1/webhooks/subscription-payment` | Public | — | Webhook Callback Pembayaran Midtrans |
 
 
 ---
@@ -2165,13 +2172,255 @@ Endpoint berikut **tidak memerlukan autentikasi** dan ditujukan untuk customer y
 
 ---
 
+## 15. Subscription & Plan Module
+
+> **Catatan:** Tenant baru otomatis mendapatkan **Free Trial `PRO` selama 14 hari** saat registrasi (`POST /api/v1/auth/register`).
+
+### GET /api/v1/plans
+- **Auth**: Public
+- **Deskripsi**: Menampilkan daftar paket langganan aktif (`FREE`, `PRO`, `ENTERPRISE`) beserta harga, batas kuota (`-1` = unlimited), dan daftar fitur.
+- **Response** `200 OK`:
+  ```json
+  {
+    "status": 200,
+    "message": "plans retrieved successfully",
+    "success": true,
+    "data": [
+      {
+        "code": "FREE",
+        "name": "Free Starter",
+        "description": "Cocok untuk laundry rumahan atau baru merintis dengan 1 outlet.",
+        "price_monthly": 0,
+        "price_yearly": 0,
+        "limits": {
+          "max_outlets": 1,
+          "max_users": 2,
+          "max_services": 15,
+          "max_orders_monthly": 200
+        },
+        "features": {
+          "financial_report": false,
+          "discounts": false,
+          "public_order": false,
+          "outlet_payment_method": false,
+          "audit_logs": false,
+          "auto_notifications": false
+        }
+      },
+      {
+        "code": "PRO",
+        "name": "Pro Business",
+        "description": "Untuk UMKM laundry aktif dan berkembang dengan hingga 5 outlet.",
+        "price_monthly": 99000,
+        "price_yearly": 990000,
+        "limits": {
+          "max_outlets": 5,
+          "max_users": 15,
+          "max_services": -1,
+          "max_orders_monthly": -1
+        },
+        "features": {
+          "financial_report": true,
+          "discounts": true,
+          "public_order": true,
+          "outlet_payment_method": true,
+          "audit_logs": false,
+          "auto_notifications": true
+        }
+      }
+    ],
+    "meta": {}
+  }
+  ```
+
+---
+
+### GET /api/v1/subscription
+- **Auth**: `Bearer <token>`
+- **Role**: `ADMIN, STAFF`
+- **Deskripsi**: Menampilkan paket aktif tenant saat ini, status (`TRIAL`, `ACTIVE`, `PAST_DUE`, `CANCELED`, `EXPIRED`), periode berlaku, dan pemakaian kuota saat ini.
+- **Response** `200 OK`:
+  ```json
+  {
+    "status": 200,
+    "message": "subscription retrieved successfully",
+    "success": true,
+    "data": {
+      "plan": {
+        "code": "PRO",
+        "name": "Pro Business",
+        "price_monthly": 99000,
+        "price_yearly": 990000,
+        "limits": {
+          "max_outlets": 5,
+          "max_users": 15,
+          "max_services": -1,
+          "max_orders_monthly": -1
+        },
+        "features": {
+          "financial_report": true,
+          "discounts": true,
+          "public_order": true,
+          "outlet_payment_method": true,
+          "audit_logs": false,
+          "auto_notifications": true
+        }
+      },
+      "status": "TRIAL",
+      "billing_cycle": "MONTHLY",
+      "current_period_start": "2026-12-19T09:00:00Z",
+      "current_period_end": "2027-01-02T09:00:00Z",
+      "usage": {
+        "outlets": 1,
+        "users": 2,
+        "services": 8,
+        "orders_this_month": 24
+      }
+    },
+    "meta": {}
+  }
+  ```
+
+---
+
+### POST /api/v1/subscription/upgrade
+- **Auth**: `Bearer <token>`
+- **Role**: `ADMIN`
+- **Deskripsi**: Membuat invoice upgrade paket dan menghasilkan link pembayaran Midtrans Snap (`payment_url`).
+- **Request Body**:
+  ```json
+  {
+    "plan_code": "PRO",
+    "billing_cycle": "MONTHLY"
+  }
+  ```
+- **Validation Rules**:
+  | Field | Aturan |
+  |---|---|
+  | `plan_code` | required (`PRO` / `ENTERPRISE`) |
+  | `billing_cycle` | required, oneof: `MONTHLY`, `YEARLY` |
+- **Response** `201 Created`:
+  ```json
+  {
+    "status": 201,
+    "message": "invoice created",
+    "success": true,
+    "data": {
+      "invoice_number": "INV-SUB-20261219-A1B2C3D4",
+      "target_plan": "PRO",
+      "billing_cycle": "MONTHLY",
+      "amount": 99000,
+      "status": "PENDING",
+      "payment_gateway": "midtrans",
+      "payment_url": "https://app.sandbox.midtrans.com/snap/v2/vtweb/...",
+      "expired_at": "2026-12-20T09:00:00Z",
+      "created_at": "2026-12-19T09:00:00Z"
+    },
+    "meta": {}
+  }
+  ```
+
+---
+
+### GET /api/v1/subscription/invoices
+- **Auth**: `Bearer <token>`
+- **Role**: `ADMIN`
+- **Deskripsi**: Menampilkan riwayat invoice subscription tenant dengan paginasi.
+- **Query Params**: `page` (default `1`), `limit` (default `10`)
+- **Response** `200 OK`:
+  ```json
+  {
+    "status": 200,
+    "message": "invoices retrieved successfully",
+    "success": true,
+    "data": [
+      {
+        "invoice_number": "INV-SUB-20261219-A1B2C3D4",
+        "target_plan": "PRO",
+        "billing_cycle": "MONTHLY",
+        "amount": 99000,
+        "status": "PAID",
+        "payment_gateway": "midtrans",
+        "payment_url": "https://app.sandbox.midtrans.com/snap/v2/vtweb/...",
+        "paid_at": "2026-12-19T09:05:00Z",
+        "expired_at": "2026-12-20T09:00:00Z",
+        "created_at": "2026-12-19T09:00:00Z"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "limit": 10,
+        "total": 1,
+        "total_pages": 1
+      }
+    }
+  }
+  ```
+
+---
+
+### POST /api/v1/subscription/cancel
+- **Auth**: `Bearer <token>`
+- **Role**: `ADMIN`
+- **Deskripsi**: Membatalkan perpanjangan langganan. Akses paket tetap aktif hingga `current_period_end`.
+- **Response** `200 OK`: Mengembalikan object `Subscription` dengan `status: "CANCELED"` dan `canceled_at`.
+
+---
+
+### POST /api/v1/webhooks/subscription-payment
+- **Auth**: Public (Verifikasi SHA-512 `signature_key` Midtrans)
+- **Deskripsi**: Endpoint callback untuk menerima notifikasi status pembayaran dari Midtrans dan mengaktifkan paket secara otomatis & idempoten.
+- **Response** `200 OK`:
+  ```json
+  {
+    "status": 200,
+    "message": "webhook processed",
+    "success": true,
+    "meta": {}
+  }
+  ```
+
+---
+
+### Error Pembatasan Paket (`403 Forbidden`)
+Dikembalikan saat tenant mengakses fitur terkunci atau melebihi batas kuota paket aktif:
+```json
+{
+  "status": 403,
+  "message": "Fitur ini tidak tersedia pada paket FREE, silakan upgrade paket Anda",
+  "success": false,
+  "error": {
+    "code": "FEATURE_LOCKED",
+    "feature": "financial_report",
+    "current_plan": "FREE"
+  }
+}
+```
+```json
+{
+  "status": 403,
+  "message": "Batas maksimal outlet (1) pada paket FREE telah tercapai",
+  "success": false,
+  "error": {
+    "code": "PLAN_LIMIT_REACHED",
+    "resource": "outlets",
+    "limit": 1,
+    "current_usage": 1,
+    "current_plan": "FREE"
+  }
+}
+```
+
+---
+
 ## Kode Error Umum
 
 | HTTP Status | Kode | Kondisi Umum |
 |---|---|---|
 | `400` | Bad Request | Request body tidak valid, format JSON salah, atau validasi field gagal |
 | `401` | Unauthorized | Token JWT tidak ada, tidak valid, atau sudah expired |
-| `403` | Forbidden | Token valid tetapi role tidak memiliki akses |
+| `403` | Forbidden | Role tidak memiliki akses, fitur terkunci (`FEATURE_LOCKED`), atau kuota paket habis (`PLAN_LIMIT_REACHED`) |
 | `404` | Not Found | Resource yang diminta tidak ditemukan |
 | `409` | Conflict | Data duplikat (email, nama, slug yang sudah ada) |
 | `422` | Unprocessable | Business rule dilanggar (e.g. outlet tidak aktif) |

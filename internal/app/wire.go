@@ -16,6 +16,7 @@ import (
 	"github.com/Wenell09/lavendera-api/internal/service_category"
 	"github.com/Wenell09/lavendera-api/internal/shared/applogger"
 	"github.com/Wenell09/lavendera-api/internal/shared/appvalidator"
+	"github.com/Wenell09/lavendera-api/internal/subscription"
 	"github.com/Wenell09/lavendera-api/internal/tenant"
 	"github.com/Wenell09/lavendera-api/internal/user"
 	"github.com/google/wire"
@@ -36,6 +37,7 @@ func InitializeApp() (*App, error) {
 		order.WireSet,
 		report.WireSet,
 		profile.WireSet,
+		subscription.WireSet,
 		appvalidator.NewValidator,
 		applogger.NewLogger,
 		NewDB,

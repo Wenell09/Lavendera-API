@@ -13,19 +13,21 @@ import (
 	"github.com/Wenell09/lavendera-api/internal/shared/appcontext"
 	"github.com/Wenell09/lavendera-api/internal/shared/apperror"
 	"github.com/Wenell09/lavendera-api/internal/shared/utils"
+	subscriptionService "github.com/Wenell09/lavendera-api/internal/subscription/service"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 )
 
 type ServiceImpl struct {
-	ServiceRepository  repository.ServiceRepository
-	CategoryRepository categoryRepository.ServiceCategoryRepository
-	Logger             *logrus.Logger
+	ServiceRepository   repository.ServiceRepository
+	CategoryRepository  categoryRepository.ServiceCategoryRepository
+	SubscriptionService subscriptionService.SubscriptionService
+	Logger              *logrus.Logger
 }
 
-func NewService(serviceRepository repository.ServiceRepository, logger *logrus.Logger, categoryRepository categoryRepository.ServiceCategoryRepository) Service {
-	return &ServiceImpl{ServiceRepository: serviceRepository, Logger: logger, CategoryRepository: categoryRepository}
+func NewService(serviceRepository repository.ServiceRepository, logger *logrus.Logger, categoryRepository categoryRepository.ServiceCategoryRepository, subscriptionService subscriptionService.SubscriptionService) Service {
+	return &ServiceImpl{ServiceRepository: serviceRepository, Logger: logger, CategoryRepository: categoryRepository, SubscriptionService: subscriptionService}
 }
 
 // Create implements [Service].
@@ -34,6 +36,9 @@ func (s *ServiceImpl) Create(ctx context.Context, req dto.CreateServiceRequest) 
 	tenantID, exists := appcontext.TenantIDFromContext(ctx)
 	if !exists {
 		return nil, apperror.UnauthorizedError{Msg: "tenant_id not found"}
+	}
+	if err := s.SubscriptionService.CheckResourceQuota(ctx, tenantID, "services"); err != nil {
+		return nil, err
 	}
 	exists, err := s.ServiceRepository.ExistsByName(ctx, req.Name)
 	if err != nil {

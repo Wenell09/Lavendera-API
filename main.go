@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 
 	"github.com/Wenell09/lavendera-api/internal/app"
@@ -20,6 +21,10 @@ func main() {
 	if err == nil {
 		defer sqlDB.Close()
 	}
+	// Start background subscription expiry worker
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	defer cancelWorker()
+	application.StartSubscriptionExpiryWorker(workerCtx)
 	// Start server
 	log.Printf(
 		"Lavendera API running on port %s 🚀",

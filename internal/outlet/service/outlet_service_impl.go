@@ -12,18 +12,20 @@ import (
 	"github.com/Wenell09/lavendera-api/internal/shared/appcontext"
 	"github.com/Wenell09/lavendera-api/internal/shared/apperror"
 	"github.com/Wenell09/lavendera-api/internal/shared/utils"
+	subscriptionService "github.com/Wenell09/lavendera-api/internal/subscription/service"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 )
 
 type OutletServiceImpl struct {
-	Repository repository.OutletRepository
-	Logger     *logrus.Logger
+	Repository          repository.OutletRepository
+	SubscriptionService subscriptionService.SubscriptionService
+	Logger              *logrus.Logger
 }
 
-func NewOutletService(repository repository.OutletRepository, logger *logrus.Logger) OutletService {
-	return &OutletServiceImpl{Repository: repository, Logger: logger}
+func NewOutletService(repository repository.OutletRepository, subscriptionService subscriptionService.SubscriptionService, logger *logrus.Logger) OutletService {
+	return &OutletServiceImpl{Repository: repository, SubscriptionService: subscriptionService, Logger: logger}
 }
 
 // Create implements [OutletService].
@@ -32,6 +34,9 @@ func (o *OutletServiceImpl) Create(ctx context.Context, req dto.CreateOutletRequ
 	tenantID, exists := appcontext.TenantIDFromContext(ctx)
 	if !exists {
 		return nil, apperror.UnauthorizedError{Msg: "tenant_id not found"}
+	}
+	if err := o.SubscriptionService.CheckResourceQuota(ctx, tenantID, "outlets"); err != nil {
+		return nil, err
 	}
 	exists, err := o.Repository.ExistsByName(ctx, req.Name)
 	if err != nil {

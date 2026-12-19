@@ -11,45 +11,49 @@ import (
 	"github.com/Wenell09/lavendera-api/internal/auth/repository"
 	"github.com/Wenell09/lavendera-api/internal/auth/service"
 	controller5 "github.com/Wenell09/lavendera-api/internal/customer/controller"
-	repository5 "github.com/Wenell09/lavendera-api/internal/customer/repository"
-	service5 "github.com/Wenell09/lavendera-api/internal/customer/service"
+	repository6 "github.com/Wenell09/lavendera-api/internal/customer/repository"
+	service6 "github.com/Wenell09/lavendera-api/internal/customer/service"
 	controller4 "github.com/Wenell09/lavendera-api/internal/discount/controller"
-	repository4 "github.com/Wenell09/lavendera-api/internal/discount/repository"
-	service4 "github.com/Wenell09/lavendera-api/internal/discount/service"
+	repository5 "github.com/Wenell09/lavendera-api/internal/discount/repository"
+	service5 "github.com/Wenell09/lavendera-api/internal/discount/service"
 	controller11 "github.com/Wenell09/lavendera-api/internal/order/controller"
-	repository11 "github.com/Wenell09/lavendera-api/internal/order/repository"
-	service11 "github.com/Wenell09/lavendera-api/internal/order/service"
+	repository12 "github.com/Wenell09/lavendera-api/internal/order/repository"
+	service12 "github.com/Wenell09/lavendera-api/internal/order/service"
 	controller6 "github.com/Wenell09/lavendera-api/internal/outlet/controller"
-	repository6 "github.com/Wenell09/lavendera-api/internal/outlet/repository"
-	service6 "github.com/Wenell09/lavendera-api/internal/outlet/service"
+	repository7 "github.com/Wenell09/lavendera-api/internal/outlet/repository"
+	service7 "github.com/Wenell09/lavendera-api/internal/outlet/service"
 	controller7 "github.com/Wenell09/lavendera-api/internal/outlet_payment_method/controller"
-	repository7 "github.com/Wenell09/lavendera-api/internal/outlet_payment_method/repository"
+	repository8 "github.com/Wenell09/lavendera-api/internal/outlet_payment_method/repository"
 	"github.com/Wenell09/lavendera-api/internal/outlet_payment_method/repository/storage"
-	service7 "github.com/Wenell09/lavendera-api/internal/outlet_payment_method/service"
+	service8 "github.com/Wenell09/lavendera-api/internal/outlet_payment_method/service"
 	controller9 "github.com/Wenell09/lavendera-api/internal/outlet_user/controller"
-	repository9 "github.com/Wenell09/lavendera-api/internal/outlet_user/repository"
-	service9 "github.com/Wenell09/lavendera-api/internal/outlet_user/service"
+	repository10 "github.com/Wenell09/lavendera-api/internal/outlet_user/repository"
+	service10 "github.com/Wenell09/lavendera-api/internal/outlet_user/service"
 	controller13 "github.com/Wenell09/lavendera-api/internal/profile/controller"
-	repository13 "github.com/Wenell09/lavendera-api/internal/profile/repository"
-	service13 "github.com/Wenell09/lavendera-api/internal/profile/service"
+	repository14 "github.com/Wenell09/lavendera-api/internal/profile/repository"
+	service14 "github.com/Wenell09/lavendera-api/internal/profile/service"
 	controller12 "github.com/Wenell09/lavendera-api/internal/report/controller"
-	repository12 "github.com/Wenell09/lavendera-api/internal/report/repository"
-	service12 "github.com/Wenell09/lavendera-api/internal/report/service"
+	repository13 "github.com/Wenell09/lavendera-api/internal/report/repository"
+	service13 "github.com/Wenell09/lavendera-api/internal/report/service"
 	controller3 "github.com/Wenell09/lavendera-api/internal/service/controller"
 	repository3 "github.com/Wenell09/lavendera-api/internal/service/repository"
-	service3 "github.com/Wenell09/lavendera-api/internal/service/service"
+	service4 "github.com/Wenell09/lavendera-api/internal/service/service"
 	controller2 "github.com/Wenell09/lavendera-api/internal/service_category/controller"
 	repository2 "github.com/Wenell09/lavendera-api/internal/service_category/repository"
 	service2 "github.com/Wenell09/lavendera-api/internal/service_category/service"
 	"github.com/Wenell09/lavendera-api/internal/shared/applogger"
 	"github.com/Wenell09/lavendera-api/internal/shared/appvalidator"
 	"github.com/Wenell09/lavendera-api/internal/shared/config"
+	controller14 "github.com/Wenell09/lavendera-api/internal/subscription/controller"
+	"github.com/Wenell09/lavendera-api/internal/subscription/gateway"
+	repository4 "github.com/Wenell09/lavendera-api/internal/subscription/repository"
+	service3 "github.com/Wenell09/lavendera-api/internal/subscription/service"
 	controller10 "github.com/Wenell09/lavendera-api/internal/tenant/controller"
-	repository10 "github.com/Wenell09/lavendera-api/internal/tenant/repository"
-	service10 "github.com/Wenell09/lavendera-api/internal/tenant/service"
+	repository11 "github.com/Wenell09/lavendera-api/internal/tenant/repository"
+	service11 "github.com/Wenell09/lavendera-api/internal/tenant/service"
 	controller8 "github.com/Wenell09/lavendera-api/internal/user/controller"
-	repository8 "github.com/Wenell09/lavendera-api/internal/user/repository"
-	service8 "github.com/Wenell09/lavendera-api/internal/user/service"
+	repository9 "github.com/Wenell09/lavendera-api/internal/user/repository"
+	service9 "github.com/Wenell09/lavendera-api/internal/user/service"
 )
 
 // Injectors from wire.go:
@@ -66,40 +70,45 @@ func InitializeApp() (*App, error) {
 	serviceCategoryService := service2.NewServiceCategoryService(serviceCategoryRepository, logger)
 	serviceCategoryController := controller2.NewServiceCategoryController(serviceCategoryService, validate)
 	serviceRepository := repository3.NewServiceRepository(db)
-	serviceService := service3.NewService(serviceRepository, logger, serviceCategoryRepository)
+	subscriptionRepository := repository4.NewSubscriptionRepository(db)
+	midtransConfig := config.NewMidtransConfig()
+	paymentGateway := gateway.NewMidtransGateway(midtransConfig)
+	subscriptionService := service3.NewSubscriptionService(subscriptionRepository, paymentGateway, logger)
+	serviceService := service4.NewService(serviceRepository, logger, serviceCategoryRepository, subscriptionService)
 	serviceController := controller3.NewServiceController(serviceService, validate)
-	discountRepository := repository4.NewDiscountRepository(db)
-	discountService := service4.NewDiscountService(discountRepository, logger)
+	discountRepository := repository5.NewDiscountRepository(db)
+	discountService := service5.NewDiscountService(discountRepository, logger)
 	discountController := controller4.NewDiscountController(discountService, validate)
-	customerRepository := repository5.NewCustomerRepository(db)
-	customerService := service5.NewCustomerService(customerRepository, logger)
+	customerRepository := repository6.NewCustomerRepository(db)
+	customerService := service6.NewCustomerService(customerRepository, logger)
 	customerController := controller5.NewCustomerController(customerService, validate)
-	outletRepository := repository6.NewOutletRepository(db)
-	outletService := service6.NewOutletService(outletRepository, logger)
+	outletRepository := repository7.NewOutletRepository(db)
+	outletService := service7.NewOutletService(outletRepository, subscriptionService, logger)
 	outletController := controller6.NewOutletController(outletService, validate)
-	outletPaymentMethodRepository := repository7.NewOutletPaymentMethodRepository(db)
+	outletPaymentMethodRepository := repository8.NewOutletPaymentMethodRepository(db)
 	storageRepository := storage.ProvideStorageRepository()
-	outletPaymentMethodService := service7.NewOutletPaymentMethodService(outletPaymentMethodRepository, outletRepository, storageRepository, logger)
+	outletPaymentMethodService := service8.NewOutletPaymentMethodService(outletPaymentMethodRepository, outletRepository, storageRepository, logger)
 	outletPaymentMethodController := controller7.NewOutletPaymentMethodController(outletPaymentMethodService, validate)
-	userRepository := repository8.NewUserRepository(db)
-	userService := service8.NewUserService(userRepository, logger)
+	userRepository := repository9.NewUserRepository(db)
+	userService := service9.NewUserService(userRepository, subscriptionService, logger)
 	userController := controller8.NewUserController(userService, validate)
-	outletUserRepository := repository9.NewOutletUserRepository(db)
-	outletUserService := service9.NewOutletUserService(outletUserRepository, outletRepository, userRepository, logger)
+	outletUserRepository := repository10.NewOutletUserRepository(db)
+	outletUserService := service10.NewOutletUserService(outletUserRepository, outletRepository, userRepository, logger)
 	outletUserController := controller9.NewOutletUserController(outletUserService, validate)
-	tenantRepository := repository10.NewTenantRepository(db)
-	tenantService := service10.NewTenantService(tenantRepository, logger)
+	tenantRepository := repository11.NewTenantRepository(db)
+	tenantService := service11.NewTenantService(tenantRepository, logger)
 	tenantController := controller10.NewTenantController(tenantService, validate)
-	orderRepository := repository11.NewOrderRepository(db)
-	orderService := service11.NewOrderService(orderRepository, outletRepository, customerRepository, serviceRepository, discountRepository, logger)
+	orderRepository := repository12.NewOrderRepository(db)
+	orderService := service12.NewOrderService(orderRepository, outletRepository, customerRepository, serviceRepository, discountRepository, subscriptionService, logger)
 	orderController := controller11.NewOrderController(orderService, validate)
-	reportRepository := repository12.NewReportRepository(db)
-	reportService := service12.NewReportService(reportRepository, outletUserRepository, logger)
+	reportRepository := repository13.NewReportRepository(db)
+	reportService := service13.NewReportService(reportRepository, outletUserRepository, logger)
 	reportController := controller12.NewReportController(reportService, validate)
-	profileRepository := repository13.NewProfileRepository(db)
-	profileService := service13.NewProfileService(profileRepository, logger)
+	profileRepository := repository14.NewProfileRepository(db)
+	profileService := service14.NewProfileService(profileRepository, logger)
 	profileController := controller13.NewProfileController(profileService)
-	engine := NewRouter(authController, serviceCategoryController, serviceController, discountController, customerController, outletController, outletPaymentMethodController, userController, outletUserController, tenantController, orderController, reportController, profileController, jwtConfig, logger)
-	app := NewApp(engine, db, logger)
+	subscriptionController := controller14.NewSubscriptionController(subscriptionService, validate)
+	engine := NewRouter(authController, serviceCategoryController, serviceController, discountController, customerController, outletController, outletPaymentMethodController, userController, outletUserController, tenantController, orderController, reportController, profileController, subscriptionController, subscriptionService, jwtConfig, logger)
+	app := NewApp(engine, db, logger, subscriptionService)
 	return app, nil
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/Wenell09/lavendera-api/internal/shared/appcontext"
 	"github.com/Wenell09/lavendera-api/internal/shared/apperror"
 	"github.com/Wenell09/lavendera-api/internal/shared/utils"
+	subscriptionService "github.com/Wenell09/lavendera-api/internal/subscription/service"
 	"github.com/Wenell09/lavendera-api/internal/user/dto"
 	"github.com/Wenell09/lavendera-api/internal/user/repository"
 	"github.com/google/uuid"
@@ -19,12 +20,13 @@ import (
 )
 
 type UserServiceImpl struct {
-	Repository repository.UserRepository
-	Logger     *logrus.Logger
+	Repository          repository.UserRepository
+	SubscriptionService subscriptionService.SubscriptionService
+	Logger              *logrus.Logger
 }
 
-func NewUserService(repository repository.UserRepository, logger *logrus.Logger) UserService {
-	return &UserServiceImpl{Repository: repository, Logger: logger}
+func NewUserService(repository repository.UserRepository, subscriptionService subscriptionService.SubscriptionService, logger *logrus.Logger) UserService {
+	return &UserServiceImpl{Repository: repository, SubscriptionService: subscriptionService, Logger: logger}
 }
 
 // Create implements [UserService].
@@ -36,6 +38,10 @@ func (u *UserServiceImpl) Create(ctx context.Context, req dto.CreateUserRequest)
 	tenantID, exists := appcontext.TenantIDFromContext(ctx)
 	if !exists {
 		return nil, apperror.UnauthorizedError{Msg: "tenant_id not found"}
+	}
+
+	if err := u.SubscriptionService.CheckResourceQuota(ctx, tenantID, "users"); err != nil {
+		return nil, err
 	}
 
 	exists, err := u.Repository.ExistsByEmail(ctx, email)

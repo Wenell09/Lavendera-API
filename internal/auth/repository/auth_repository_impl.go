@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/Wenell09/lavendera-api/internal/models"
 	"gorm.io/gorm"
@@ -29,6 +30,22 @@ func (a *AuthRepositoryImpl) CreateDefaultAdmin(ctx context.Context, tenant *mod
 			categories[i].TenantID = tenant.ID
 		}
 		if err := tx.Create(categories).Error; err != nil {
+			return err
+		}
+		var trialPlan models.Plan
+		if err := tx.Where("code = ? AND is_active = ?", models.PlanCodePro, true).First(&trialPlan).Error; err != nil {
+			return err
+		}
+		now := time.Now()
+		subscription := &models.Subscription{
+			TenantID:           tenant.ID,
+			PlanID:             trialPlan.ID,
+			Status:             models.SubscriptionStatusTrial,
+			BillingCycle:       models.BillingCycleMonthly,
+			CurrentPeriodStart: now,
+			CurrentPeriodEnd:   now.AddDate(0, 0, 14),
+		}
+		if err := tx.Create(subscription).Error; err != nil {
 			return err
 		}
 		return nil

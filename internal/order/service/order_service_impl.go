@@ -18,18 +18,20 @@ import (
 	"github.com/Wenell09/lavendera-api/internal/shared/appcontext"
 	"github.com/Wenell09/lavendera-api/internal/shared/apperror"
 	"github.com/Wenell09/lavendera-api/internal/shared/utils"
+	subscriptionService "github.com/Wenell09/lavendera-api/internal/subscription/service"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
 	"gorm.io/gorm"
 )
 
 type OrderServiceImpl struct {
-	Repository         repository.OrderRepository
-	OutletRepository   outletRepo.OutletRepository
-	CustomerRepository customerRepo.CustomerRepository
-	ServiceRepository  serviceRepo.ServiceRepository
-	DiscountRepository discountRepo.DiscountRepository
-	Logger             *logrus.Logger
+	Repository          repository.OrderRepository
+	OutletRepository    outletRepo.OutletRepository
+	CustomerRepository  customerRepo.CustomerRepository
+	ServiceRepository   serviceRepo.ServiceRepository
+	DiscountRepository  discountRepo.DiscountRepository
+	SubscriptionService subscriptionService.SubscriptionService
+	Logger              *logrus.Logger
 }
 
 func NewOrderService(
@@ -38,15 +40,17 @@ func NewOrderService(
 	customerRepository customerRepo.CustomerRepository,
 	serviceRepository serviceRepo.ServiceRepository,
 	discountRepository discountRepo.DiscountRepository,
+	subscriptionService subscriptionService.SubscriptionService,
 	logger *logrus.Logger,
 ) OrderService {
 	return &OrderServiceImpl{
-		Repository:         repository,
-		OutletRepository:   outletRepository,
-		CustomerRepository: customerRepository,
-		ServiceRepository:  serviceRepository,
-		DiscountRepository: discountRepository,
-		Logger:             logger,
+		Repository:          repository,
+		OutletRepository:    outletRepository,
+		CustomerRepository:  customerRepository,
+		ServiceRepository:   serviceRepository,
+		DiscountRepository:  discountRepository,
+		SubscriptionService: subscriptionService,
+		Logger:              logger,
 	}
 }
 
@@ -59,6 +63,10 @@ func (s *OrderServiceImpl) CreateCashierOrder(ctx context.Context, req dto.Creat
 	tenantID, exists := appcontext.TenantIDFromContext(ctx)
 	if !exists || tenantID == uuid.Nil {
 		return nil, apperror.UnauthorizedError{Msg: "tenant_id not found"}
+	}
+
+	if err := s.SubscriptionService.CheckResourceQuota(ctx, tenantID, "orders_monthly"); err != nil {
+		return nil, err
 	}
 
 	outlet, err := s.OutletRepository.FindByID(ctx, req.OutletID)
@@ -240,6 +248,13 @@ func (s *OrderServiceImpl) CreatePublicOrder(ctx context.Context, req dto.Create
 
 	tenantID := outlet.TenantID
 	ctx = appcontext.WithTenantID(ctx, tenantID)
+
+	if err := s.SubscriptionService.CheckFeature(ctx, tenantID, "public_order"); err != nil {
+		return nil, err
+	}
+	if err := s.SubscriptionService.CheckResourceQuota(ctx, tenantID, "orders_monthly"); err != nil {
+		return nil, err
+	}
 
 	// 2. Resolve Customer by name AND phone or create new one
 	phone := strings.TrimSpace(req.Phone)
