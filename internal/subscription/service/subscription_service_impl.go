@@ -108,6 +108,13 @@ func (s *SubscriptionServiceImpl) Upgrade(ctx context.Context, tenantID uuid.UUI
 		return nil, err
 	}
 
+	// Reuse invoice PENDING yang belum kedaluwarsa agar double-tap di mobile tidak membuat transaksi ganda.
+	if existingInv, err := s.Repository.FindPendingInvoice(ctx, tenantID, targetPlan.ID, req.BillingCycle, time.Now()); err == nil {
+		return toInvoiceResponse(*existingInv), nil
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
+
 	invoiceNumber := fmt.Sprintf("INV-SUB-%s-%s", time.Now().Format("20060102"), strings.ToUpper(uuid.NewString()[:8]))
 	gwRes, err := s.Gateway.CreateInvoice(ctx, gateway.CreateInvoiceRequest{
 		InvoiceNumber: invoiceNumber,
@@ -116,6 +123,7 @@ func (s *SubscriptionServiceImpl) Upgrade(ctx context.Context, tenantID uuid.UUI
 		CustomerEmail: tenant.Email,
 		PlanName:      targetPlan.Name,
 		BillingCycle:  req.BillingCycle,
+		CallbackURL:   strings.TrimSpace(req.CallbackURL),
 	})
 	if err != nil {
 		s.Logger.WithError(err).WithField("tenant_id", tenantID).Error("failed to create payment gateway invoice")
@@ -166,6 +174,17 @@ func (s *SubscriptionServiceImpl) GetInvoices(ctx context.Context, tenantID uuid
 		res = append(res, *toInvoiceResponse(inv))
 	}
 	return res, total, nil
+}
+
+func (s *SubscriptionServiceImpl) GetInvoiceByNumber(ctx context.Context, tenantID uuid.UUID, invoiceNumber string) (*dto.InvoiceResponse, error) {
+	inv, err := s.Repository.FindInvoiceByNumber(ctx, tenantID, invoiceNumber)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, apperror.NotFoundError{Msg: "invoice not found"}
+		}
+		return nil, err
+	}
+	return toInvoiceResponse(*inv), nil
 }
 
 func (s *SubscriptionServiceImpl) CancelSubscription(ctx context.Context, tenantID uuid.UUID) (*dto.SubscriptionResponse, error) {
@@ -383,6 +402,7 @@ func toInvoiceResponse(inv models.SubscriptionInvoice) *dto.InvoiceResponse {
 		Amount:         inv.Amount,
 		Status:         inv.Status,
 		PaymentGateway: inv.PaymentGateway,
+		PaymentToken:   inv.ExternalID,
 		PaymentURL:     inv.PaymentURL,
 		PaidAt:         inv.PaidAt,
 		ExpiredAt:      inv.ExpiredAt,

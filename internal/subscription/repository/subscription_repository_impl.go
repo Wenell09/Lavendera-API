@@ -94,6 +94,32 @@ func (r *SubscriptionRepositoryImpl) CreateInvoice(ctx context.Context, invoice 
 	return r.DB.WithContext(ctx).Create(invoice).Error
 }
 
+func (r *SubscriptionRepositoryImpl) FindPendingInvoice(ctx context.Context, tenantID uuid.UUID, targetPlanID uuid.UUID, billingCycle string, now time.Time) (*models.SubscriptionInvoice, error) {
+	var inv models.SubscriptionInvoice
+	err := r.DB.WithContext(ctx).
+		Preload("TargetPlan").
+		Where("tenant_id = ? AND target_plan_id = ? AND billing_cycle = ? AND status = ? AND (expired_at IS NULL OR expired_at > ?)",
+			tenantID, targetPlanID, billingCycle, models.InvoiceStatusPending, now).
+		Order("created_at DESC").
+		First(&inv).Error
+	if err != nil {
+		return nil, err
+	}
+	return &inv, nil
+}
+
+func (r *SubscriptionRepositoryImpl) FindInvoiceByNumber(ctx context.Context, tenantID uuid.UUID, invoiceNumber string) (*models.SubscriptionInvoice, error) {
+	var inv models.SubscriptionInvoice
+	err := r.DB.WithContext(ctx).
+		Preload("TargetPlan").
+		Where("tenant_id = ? AND invoice_number = ?", tenantID, invoiceNumber).
+		First(&inv).Error
+	if err != nil {
+		return nil, err
+	}
+	return &inv, nil
+}
+
 func (r *SubscriptionRepositoryImpl) FindInvoicesByTenantID(ctx context.Context, tenantID uuid.UUID, page, limit int) ([]models.SubscriptionInvoice, int64, error) {
 	var invoices []models.SubscriptionInvoice
 	var total int64

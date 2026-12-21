@@ -119,6 +119,27 @@ func (ctrl *SubscriptionControllerImpl) GetInvoices(c *gin.Context) {
 	c.JSON(http.StatusOK, response.NewResponseSuccess(http.StatusOK, "invoices retrieved successfully", invoices, meta))
 }
 
+func (ctrl *SubscriptionControllerImpl) GetInvoiceByNumber(c *gin.Context) {
+	tenantID, ok := appcontext.TenantIDFromContext(c.Request.Context())
+	if !ok || tenantID == uuid.Nil {
+		apperror.NewHandleError(c, apperror.UnauthorizedError{Msg: "tenant_id tidak ditemukan dalam context"})
+		return
+	}
+
+	invoiceNumber := c.Param("invoice_number")
+	if invoiceNumber == "" {
+		apperror.NewHandleError(c, apperror.ValidationError{Msg: "invoice_number is required"})
+		return
+	}
+
+	inv, err := ctrl.Service.GetInvoiceByNumber(c.Request.Context(), tenantID, invoiceNumber)
+	if err != nil {
+		apperror.NewHandleError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, response.NewResponseSuccess(http.StatusOK, "invoice retrieved successfully", inv, response.ResponseMeta{}))
+}
+
 func (ctrl *SubscriptionControllerImpl) CancelSubscription(c *gin.Context) {
 	tenantID, ok := appcontext.TenantIDFromContext(c.Request.Context())
 	if !ok || tenantID == uuid.Nil {

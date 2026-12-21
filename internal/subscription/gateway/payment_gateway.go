@@ -12,6 +12,7 @@ type CreateInvoiceRequest struct {
 	CustomerEmail string
 	PlanName      string
 	BillingCycle  string
+	CallbackURL   string
 }
 
 type CreateInvoiceResult struct {

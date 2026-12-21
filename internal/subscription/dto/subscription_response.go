@@ -40,6 +40,7 @@ type InvoiceResponse struct {
 	Amount         int64      `json:"amount"`
 	Status         string     `json:"status"`
 	PaymentGateway *string    `json:"payment_gateway,omitempty"`
+	PaymentToken   *string    `json:"payment_token,omitempty"`
 	PaymentURL     *string    `json:"payment_url,omitempty"`
 	PaidAt         *time.Time `json:"paid_at,omitempty"`
 	ExpiredAt      *time.Time `json:"expired_at,omitempty"`

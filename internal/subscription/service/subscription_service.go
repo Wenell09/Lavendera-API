@@ -12,6 +12,7 @@ type SubscriptionService interface {
 	GetCurrentSubscription(ctx context.Context, tenantID uuid.UUID) (*dto.SubscriptionResponse, error)
 	Upgrade(ctx context.Context, tenantID uuid.UUID, req dto.UpgradeRequest) (*dto.InvoiceResponse, error)
 	GetInvoices(ctx context.Context, tenantID uuid.UUID, filter dto.InvoiceFilter) ([]dto.InvoiceResponse, int64, error)
+	GetInvoiceByNumber(ctx context.Context, tenantID uuid.UUID, invoiceNumber string) (*dto.InvoiceResponse, error)
 	CancelSubscription(ctx context.Context, tenantID uuid.UUID) (*dto.SubscriptionResponse, error)
 	HandlePaymentWebhook(ctx context.Context, rawBody []byte) error
 	ExpireOverdueSubscriptions(ctx context.Context) (int64, error)

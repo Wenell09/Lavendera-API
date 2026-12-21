@@ -7,6 +7,7 @@ type SubscriptionController interface {
 	GetCurrentSubscription(c *gin.Context)
 	Upgrade(c *gin.Context)
 	GetInvoices(c *gin.Context)
+	GetInvoiceByNumber(c *gin.Context)
 	CancelSubscription(c *gin.Context)
 	HandlePaymentWebhook(c *gin.Context)
 }

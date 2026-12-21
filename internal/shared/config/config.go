@@ -15,6 +15,7 @@ type Config struct {
 	SupabaseBucket       string `mapstructure:"SUPABASE_BUCKET"`
 	MidtransServerKey    string `mapstructure:"MIDTRANS_SERVER_KEY"`
 	MidtransIsProduction bool   `mapstructure:"MIDTRANS_IS_PRODUCTION"`
+	MidtransFinishURL    string `mapstructure:"MIDTRANS_FINISH_URL"`
 }
 
 var ENV Config
@@ -49,6 +50,9 @@ func LoadConfig() {
 	}
 	if err := viper.BindEnv("MIDTRANS_IS_PRODUCTION"); err != nil {
 		log.Fatalf("Gagal bind MIDTRANS_IS_PRODUCTION: %v", err)
+	}
+	if err := viper.BindEnv("MIDTRANS_FINISH_URL"); err != nil {
+		log.Fatalf("Gagal bind MIDTRANS_FINISH_URL: %v", err)
 	}
 	if err := viper.ReadInConfig(); err != nil {
 		log.Println("File .env tidak ditemukan, menggunakan OS Environment Variables")

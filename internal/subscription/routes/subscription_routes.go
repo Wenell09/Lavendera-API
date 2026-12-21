@@ -13,5 +13,6 @@ func RegisterRoutes(publicRouter *gin.RouterGroup, adminRouter *gin.RouterGroup,
 
 	adminRouter.POST("/subscription/upgrade", ctrl.Upgrade)
 	adminRouter.GET("/subscription/invoices", ctrl.GetInvoices)
+	adminRouter.GET("/subscription/invoices/:invoice_number", ctrl.GetInvoiceByNumber)
 	adminRouter.POST("/subscription/cancel", ctrl.CancelSubscription)
 }

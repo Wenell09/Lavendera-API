@@ -27,6 +27,7 @@ const (
 type MidtransGateway struct {
 	ServerKey    string
 	IsProduction bool
+	FinishURL    string
 	HTTPClient   *http.Client
 }
 
@@ -34,6 +35,7 @@ func NewMidtransGateway(cfg config.MidtransConfig) PaymentGateway {
 	return &MidtransGateway{
 		ServerKey:    cfg.ServerKey,
 		IsProduction: cfg.IsProduction,
+		FinishURL:    cfg.FinishURL,
 		HTTPClient:   &http.Client{Timeout: 15 * time.Second},
 	}
 }
@@ -74,6 +76,16 @@ func (m *MidtransGateway) CreateInvoice(ctx context.Context, req CreateInvoiceRe
 			"unit":     "hours",
 			"duration": 24,
 		},
+	}
+
+	finishURL := req.CallbackURL
+	if finishURL == "" {
+		finishURL = m.FinishURL
+	}
+	if finishURL != "" {
+		payload["callbacks"] = map[string]interface{}{
+			"finish": finishURL,
+		}
 	}
 
 	bodyBytes, err := json.Marshal(payload)

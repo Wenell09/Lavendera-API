@@ -166,8 +166,9 @@ Token diperoleh dari endpoint login dan bersifat **HS256 JWT**. Token menyimpan:
 | 58 | `GET` | `/api/v1/subscription` | Bearer | `ADMIN, STAFF` | Status Paket Aktif & Pemakaian Kuota Tenant |
 | 59 | `POST` | `/api/v1/subscription/upgrade` | Bearer | `ADMIN` | Buat Invoice Upgrade Paket (Midtrans Snap) |
 | 60 | `GET` | `/api/v1/subscription/invoices` | Bearer | `ADMIN` | Riwayat Invoice Subscription (Paginated) |
-| 61 | `POST` | `/api/v1/subscription/cancel` | Bearer | `ADMIN` | Batalkan Perpanjangan Langganan |
-| 62 | `POST` | `/api/v1/webhooks/subscription-payment` | Public | — | Webhook Callback Pembayaran Midtrans |
+| 61 | `GET` | `/api/v1/subscription/invoices/:invoice_number` | Bearer | `ADMIN` | Detail Status Invoice Subscription |
+| 62 | `POST` | `/api/v1/subscription/cancel` | Bearer | `ADMIN` | Batalkan Perpanjangan Langganan |
+| 63 | `POST` | `/api/v1/webhooks/subscription-payment` | Public | — | Webhook Callback Pembayaran Midtrans |
 
 
 ---
@@ -2286,12 +2287,13 @@ Endpoint berikut **tidak memerlukan autentikasi** dan ditujukan untuk customer y
 ### POST /api/v1/subscription/upgrade
 - **Auth**: `Bearer <token>`
 - **Role**: `ADMIN`
-- **Deskripsi**: Membuat invoice upgrade paket dan menghasilkan link pembayaran Midtrans Snap (`payment_url`).
+- **Deskripsi**: Membuat invoice upgrade paket dan menghasilkan `payment_url` serta `payment_token` (Midtrans Snap). Jika masih ada invoice `PENDING` yang belum kedaluwarsa untuk paket dan billing cycle yang sama, endpoint akan mengembalikan invoice tersebut agar tidak terjadi transaksi ganda.
 - **Request Body**:
   ```json
   {
     "plan_code": "PRO",
-    "billing_cycle": "MONTHLY"
+    "billing_cycle": "MONTHLY",
+    "callback_url": "lavendera://subscription/finish"
   }
   ```
 - **Validation Rules**:
@@ -2299,6 +2301,7 @@ Endpoint berikut **tidak memerlukan autentikasi** dan ditujukan untuk customer y
   |---|---|
   | `plan_code` | required (`PRO` / `ENTERPRISE`) |
   | `billing_cycle` | required, oneof: `MONTHLY`, `YEARLY` |
+  | `callback_url` | optional, valid URI (mis. deep link mobile `lavendera://...` atau URL web) |
 - **Response** `201 Created`:
   ```json
   {
@@ -2312,6 +2315,7 @@ Endpoint berikut **tidak memerlukan autentikasi** dan ditujukan untuk customer y
       "amount": 99000,
       "status": "PENDING",
       "payment_gateway": "midtrans",
+      "payment_token": "snap-token-...",
       "payment_url": "https://app.sandbox.midtrans.com/snap/v2/vtweb/...",
       "expired_at": "2026-12-20T09:00:00Z",
       "created_at": "2026-12-19T09:00:00Z"
@@ -2355,6 +2359,35 @@ Endpoint berikut **tidak memerlukan autentikasi** dan ditujukan untuk customer y
         "total_pages": 1
       }
     }
+  }
+  ```
+
+---
+
+### GET /api/v1/subscription/invoices/:invoice_number
+- **Auth**: `Bearer <token>`
+- **Role**: `ADMIN`
+- **Deskripsi**: Mengambil detail status satu invoice berdasarkan `invoice_number` (berguna untuk polling status setelah pembayaran di mobile).
+- **Response** `200 OK`:
+  ```json
+  {
+    "status": 200,
+    "message": "invoice retrieved successfully",
+    "success": true,
+    "data": {
+      "invoice_number": "INV-SUB-20261219-A1B2C3D4",
+      "target_plan": "PRO",
+      "billing_cycle": "MONTHLY",
+      "amount": 99000,
+      "status": "PAID",
+      "payment_gateway": "midtrans",
+      "payment_token": "snap-token-...",
+      "payment_url": "https://app.sandbox.midtrans.com/snap/v2/vtweb/...",
+      "paid_at": "2026-12-19T09:05:00Z",
+      "expired_at": "2026-12-20T09:00:00Z",
+      "created_at": "2026-12-19T09:00:00Z"
+    },
+    "meta": {}
   }
   ```
 

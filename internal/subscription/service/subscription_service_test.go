@@ -71,6 +71,25 @@ func (s *stubSubscriptionRepo) CreateInvoice(ctx context.Context, invoice *model
 	return nil
 }
 
+func (s *stubSubscriptionRepo) FindPendingInvoice(ctx context.Context, tenantID uuid.UUID, targetPlanID uuid.UUID, billingCycle string, now time.Time) (*models.SubscriptionInvoice, error) {
+	if s.createdInvoice != nil &&
+		s.createdInvoice.TenantID == tenantID &&
+		s.createdInvoice.TargetPlanID == targetPlanID &&
+		s.createdInvoice.BillingCycle == billingCycle &&
+		s.createdInvoice.Status == models.InvoiceStatusPending &&
+		(s.createdInvoice.ExpiredAt == nil || s.createdInvoice.ExpiredAt.After(now)) {
+		return s.createdInvoice, nil
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
+func (s *stubSubscriptionRepo) FindInvoiceByNumber(ctx context.Context, tenantID uuid.UUID, invoiceNumber string) (*models.SubscriptionInvoice, error) {
+	if s.createdInvoice != nil && s.createdInvoice.TenantID == tenantID && s.createdInvoice.InvoiceNumber == invoiceNumber {
+		return s.createdInvoice, nil
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
 func (s *stubSubscriptionRepo) FindInvoicesByTenantID(ctx context.Context, tenantID uuid.UUID, page, limit int) ([]models.SubscriptionInvoice, int64, error) {
 	if s.createdInvoice != nil {
 		return []models.SubscriptionInvoice{*s.createdInvoice}, 1, nil
@@ -100,13 +119,17 @@ func (s *stubSubscriptionRepo) ExpireOverdueSubscriptions(ctx context.Context, n
 }
 
 type stubGateway struct {
-	event *gateway.WebhookEvent
-	err   error
+	event            *gateway.WebhookEvent
+	err              error
+	createCalls      int
+	lastCallbackURL  string
 }
 
 func (g *stubGateway) Name() string { return "midtrans" }
 
 func (g *stubGateway) CreateInvoice(ctx context.Context, req gateway.CreateInvoiceRequest) (*gateway.CreateInvoiceResult, error) {
+	g.createCalls++
+	g.lastCallbackURL = req.CallbackURL
 	return &gateway.CreateInvoiceResult{
 		ExternalID: "snap-token-123",
 		PaymentURL: "https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-123",
@@ -243,12 +266,42 @@ func TestUpgradeCancelAndWebhook(t *testing.T) {
 	inv, err := svc.Upgrade(context.Background(), tenantID, dto.UpgradeRequest{
 		PlanCode:     "PRO",
 		BillingCycle: models.BillingCycleMonthly,
+		CallbackURL:  "lavendera://subscription/finish",
 	})
 	if err != nil {
 		t.Fatalf("Upgrade failed: %v", err)
 	}
-	if inv.Amount != 99000 || inv.Status != models.InvoiceStatusPending || inv.PaymentURL == nil {
+	if inv.Amount != 99000 || inv.Status != models.InvoiceStatusPending || inv.PaymentURL == nil || inv.PaymentToken == nil {
 		t.Fatalf("unexpected invoice response: %+v", inv)
+	}
+	if *inv.PaymentToken != "snap-token-123" {
+		t.Fatalf("expected payment_token snap-token-123, got %s", *inv.PaymentToken)
+	}
+	if gw.lastCallbackURL != "lavendera://subscription/finish" {
+		t.Fatalf("expected callback URL passed to gateway, got %s", gw.lastCallbackURL)
+	}
+
+	// Second call with same plan & billing cycle should reuse active PENDING invoice
+	inv2, err := svc.Upgrade(context.Background(), tenantID, dto.UpgradeRequest{
+		PlanCode:     "PRO",
+		BillingCycle: models.BillingCycleMonthly,
+	})
+	if err != nil {
+		t.Fatalf("Second Upgrade failed: %v", err)
+	}
+	if gw.createCalls != 1 || inv2.InvoiceNumber != inv.InvoiceNumber {
+		t.Fatalf("expected pending invoice reuse (createCalls=%d, inv1=%s, inv2=%s)", gw.createCalls, inv.InvoiceNumber, inv2.InvoiceNumber)
+	}
+
+	// GetInvoiceByNumber should return the invoice and NotFoundError for unknown number
+	fetched, err := svc.GetInvoiceByNumber(context.Background(), tenantID, inv.InvoiceNumber)
+	if err != nil || fetched.InvoiceNumber != inv.InvoiceNumber {
+		t.Fatalf("GetInvoiceByNumber failed: %v", err)
+	}
+	_, err = svc.GetInvoiceByNumber(context.Background(), tenantID, "INV-UNKNOWN")
+	var notFound apperror.NotFoundError
+	if !errors.As(err, &notFound) {
+		t.Fatalf("expected NotFoundError, got %v", err)
 	}
 
 	if err := svc.HandlePaymentWebhook(context.Background(), []byte(`{}`)); err != nil {

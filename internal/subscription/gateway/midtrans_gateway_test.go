@@ -6,6 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/Wenell09/lavendera-api/internal/models"
@@ -55,4 +58,49 @@ func TestMidtransVerifyWebhook(t *testing.T) {
 			t.Fatalf("expected UnauthorizedError, got %v", err)
 		}
 	})
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
+
+func TestMidtransCreateInvoiceIncludesCallbackURL(t *testing.T) {
+	var captured map[string]interface{}
+	gw := &MidtransGateway{
+		ServerKey: "test-server-key",
+		FinishURL: "https://app.lavendera.id/subscription/finish",
+		HTTPClient: &http.Client{
+			Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				body, _ := io.ReadAll(r.Body)
+				_ = json.Unmarshal(body, &captured)
+				return &http.Response{
+					StatusCode: http.StatusCreated,
+					Body:       io.NopCloser(strings.NewReader(`{"token":"snap-123","redirect_url":"https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-123"}`)),
+					Header:     make(http.Header),
+				}, nil
+			}),
+		},
+	}
+
+	res, err := gw.CreateInvoice(context.Background(), CreateInvoiceRequest{
+		InvoiceNumber: "INV-SUB-1",
+		Amount:        99000,
+		CustomerName:  "Test",
+		CustomerEmail: "test@example.com",
+		PlanName:      "Pro",
+		BillingCycle:  "MONTHLY",
+		CallbackURL:   "lavendera://subscription/finish",
+	})
+	if err != nil {
+		t.Fatalf("CreateInvoice failed: %v", err)
+	}
+	if res.ExternalID != "snap-123" || res.PaymentURL == "" {
+		t.Fatalf("unexpected CreateInvoice result: %+v", res)
+	}
+	callbacks, ok := captured["callbacks"].(map[string]interface{})
+	if !ok || callbacks["finish"] != "lavendera://subscription/finish" {
+		t.Fatalf("expected callbacks.finish to use request CallbackURL, got %v", captured["callbacks"])
+	}
 }
