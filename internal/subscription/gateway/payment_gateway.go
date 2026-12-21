@@ -33,4 +33,5 @@ type PaymentGateway interface {
 	Name() string
 	CreateInvoice(ctx context.Context, req CreateInvoiceRequest) (*CreateInvoiceResult, error)
 	VerifyWebhook(ctx context.Context, payload []byte) (*WebhookEvent, error)
+	CheckTransactionStatus(ctx context.Context, invoiceNumber string) (*WebhookEvent, error)
 }

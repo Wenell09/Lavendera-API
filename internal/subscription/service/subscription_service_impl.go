@@ -184,6 +184,21 @@ func (s *SubscriptionServiceImpl) GetInvoiceByNumber(ctx context.Context, tenant
 		}
 		return nil, err
 	}
+
+	// Fallback active check ke payment gateway jika invoice masih PENDING dan webhook belum masuk.
+	if inv.Status == models.InvoiceStatusPending {
+		event, gwErr := s.Gateway.CheckTransactionStatus(ctx, inv.InvoiceNumber)
+		if gwErr != nil {
+			s.Logger.WithError(gwErr).WithField("invoice_number", inv.InvoiceNumber).Warn("failed to check payment gateway status")
+		} else if event != nil && event.Status != models.InvoiceStatusPending {
+			if applyErr := s.applyPaymentEvent(ctx, event); applyErr != nil {
+				s.Logger.WithError(applyErr).WithField("invoice_number", inv.InvoiceNumber).Warn("failed to apply payment status from gateway check")
+			} else if refreshed, refErr := s.Repository.FindInvoiceByNumber(ctx, tenantID, invoiceNumber); refErr == nil {
+				inv = refreshed
+			}
+		}
+	}
+
 	return toInvoiceResponse(*inv), nil
 }
 
@@ -217,6 +232,10 @@ func (s *SubscriptionServiceImpl) HandlePaymentWebhook(ctx context.Context, rawB
 		return err
 	}
 
+	return s.applyPaymentEvent(ctx, event)
+}
+
+func (s *SubscriptionServiceImpl) applyPaymentEvent(ctx context.Context, event *gateway.WebhookEvent) error {
 	switch event.Status {
 	case models.InvoiceStatusPaid:
 		if err := s.Repository.ActivateSubscriptionFromWebhook(ctx, event.InvoiceNumber, event.ExternalID, event.PaidAt); err != nil {

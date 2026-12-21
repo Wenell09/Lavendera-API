@@ -106,6 +106,10 @@ func (s *stubSubscriptionRepo) CancelSubscription(ctx context.Context, tenantID 
 
 func (s *stubSubscriptionRepo) ActivateSubscriptionFromWebhook(ctx context.Context, invoiceNumber string, externalID string, paidAt time.Time) error {
 	s.activatedInvoice = invoiceNumber
+	if s.createdInvoice != nil && s.createdInvoice.InvoiceNumber == invoiceNumber {
+		s.createdInvoice.Status = models.InvoiceStatusPaid
+		s.createdInvoice.PaidAt = &paidAt
+	}
 	return nil
 }
 
@@ -119,10 +123,11 @@ func (s *stubSubscriptionRepo) ExpireOverdueSubscriptions(ctx context.Context, n
 }
 
 type stubGateway struct {
-	event            *gateway.WebhookEvent
-	err              error
-	createCalls      int
-	lastCallbackURL  string
+	event           *gateway.WebhookEvent
+	statusEvent     *gateway.WebhookEvent
+	err             error
+	createCalls     int
+	lastCallbackURL string
 }
 
 func (g *stubGateway) Name() string { return "midtrans" }
@@ -135,6 +140,10 @@ func (g *stubGateway) CreateInvoice(ctx context.Context, req gateway.CreateInvoi
 		PaymentURL: "https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-123",
 		ExpiredAt:  time.Now().Add(24 * time.Hour),
 	}, nil
+}
+
+func (g *stubGateway) CheckTransactionStatus(ctx context.Context, invoiceNumber string) (*gateway.WebhookEvent, error) {
+	return g.statusEvent, nil
 }
 
 func (g *stubGateway) VerifyWebhook(ctx context.Context, payload []byte) (*gateway.WebhookEvent, error) {
@@ -302,6 +311,21 @@ func TestUpgradeCancelAndWebhook(t *testing.T) {
 	var notFound apperror.NotFoundError
 	if !errors.As(err, &notFound) {
 		t.Fatalf("expected NotFoundError, got %v", err)
+	}
+
+	// Fallback active check in GetInvoiceByNumber should activate pending invoice when gateway reports PAID
+	gw.statusEvent = &gateway.WebhookEvent{
+		InvoiceNumber: inv.InvoiceNumber,
+		ExternalID:    "tx-sync-1",
+		Status:        models.InvoiceStatusPaid,
+		PaidAt:        now,
+	}
+	synced, err := svc.GetInvoiceByNumber(context.Background(), tenantID, inv.InvoiceNumber)
+	if err != nil {
+		t.Fatalf("GetInvoiceByNumber sync failed: %v", err)
+	}
+	if synced.Status != models.InvoiceStatusPaid {
+		t.Fatalf("expected synced invoice status PAID, got %s", synced.Status)
 	}
 
 	if err := svc.HandlePaymentWebhook(context.Background(), []byte(`{}`)); err != nil {

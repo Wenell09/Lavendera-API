@@ -104,3 +104,57 @@ func TestMidtransCreateInvoiceIncludesCallbackURL(t *testing.T) {
 		t.Fatalf("expected callbacks.finish to use request CallbackURL, got %v", captured["callbacks"])
 	}
 }
+
+func TestMidtransCheckTransactionStatus(t *testing.T) {
+	t.Run("settlement returns PAID event", func(t *testing.T) {
+		gw := &MidtransGateway{
+			ServerKey: "test-server-key",
+			HTTPClient: &http.Client{
+				Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Body: io.NopCloser(strings.NewReader(`{
+							"status_code": "200",
+							"order_id": "INV-SUB-1",
+							"transaction_id": "tx-status-1",
+							"transaction_status": "settlement",
+							"settlement_time": "2026-12-21 09:30:00"
+						}`)),
+						Header: make(http.Header),
+					}, nil
+				}),
+			},
+		}
+
+		ev, err := gw.CheckTransactionStatus(context.Background(), "INV-SUB-1")
+		if err != nil {
+			t.Fatalf("CheckTransactionStatus failed: %v", err)
+		}
+		if ev == nil || ev.Status != models.InvoiceStatusPaid || ev.ExternalID != "tx-status-1" {
+			t.Fatalf("unexpected status event: %+v", ev)
+		}
+	})
+
+	t.Run("404 status_code returns nil event without error", func(t *testing.T) {
+		gw := &MidtransGateway{
+			ServerKey: "test-server-key",
+			HTTPClient: &http.Client{
+				Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Body:       io.NopCloser(strings.NewReader(`{"status_code":"404","status_message":"Transaction doesn't exist."}`)),
+						Header:     make(http.Header),
+					}, nil
+				}),
+			},
+		}
+
+		ev, err := gw.CheckTransactionStatus(context.Background(), "INV-SUB-1")
+		if err != nil {
+			t.Fatalf("expected nil error, got %v", err)
+		}
+		if ev != nil {
+			t.Fatalf("expected nil event, got %+v", ev)
+		}
+	})
+}
